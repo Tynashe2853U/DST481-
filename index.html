@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Performance Charts Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin-bottom: 2rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div class="w-full max-w-7xl mx-auto p-6">
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-3xl font-bold text-gray-800">Performance Charts Generator</h1>
+                <button onclick="exportData()" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition">
+                    📥 Export Data
+                </button>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex gap-2 mb-6 border-b">
+                <button onclick="showTab('encryption')" id="tab-encryption" class="px-6 py-3 font-semibold border-b-2 border-blue-600 text-blue-600">
+                    Encryption
+                </button>
+                <button onclick="showTab('decryption')" id="tab-decryption" class="px-6 py-3 font-semibold text-gray-600 hover:text-gray-800">
+                    Decryption
+                </button>
+                <button onclick="showTab('memory')" id="tab-memory" class="px-6 py-3 font-semibold text-gray-600 hover:text-gray-800">
+                    Memory Usage
+                </button>
+            </div>
+
+            <!-- Encryption Tab -->
+            <div id="content-encryption" class="tab-content">
+                <h2 class="text-xl font-bold mb-4">Encryption Throughput Data</h2>
+                <div class="overflow-x-auto mb-4">
+                    <table class="w-full border-collapse" id="encryption-table">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="border p-2 text-left">Algorithm</th>
+                                <th class="border p-2 text-left">Arduino Nano (bytes/s)</th>
+                                <th class="border p-2 text-left">Arduino Micro (bytes/s)</th>
+                                <th class="border p-2 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="encryption-tbody">
+                        </tbody>
+                    </table>
+                </div>
+                <button onclick="addEncryptionRow()" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">
+                    ➕ Add Row
+                </button>
+                <div class="mt-8 bg-white p-4 rounded-lg border">
+                    <h3 class="text-lg font-bold mb-4">Encryption Throughput Chart</h3>
+                    <div class="chart-container">
+                        <canvas id="encryption-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Decryption Tab -->
+            <div id="content-decryption" class="tab-content hidden">
+                <h2 class="text-xl font-bold mb-4">Decryption Throughput Data</h2>
+                <div class="overflow-x-auto mb-4">
+                    <table class="w-full border-collapse">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="border p-2 text-left">Algorithm</th>
+                                <th class="border p-2 text-left">Arduino Nano (bytes/s)</th>
+                                <th class="border p-2 text-left">Arduino Micro (bytes/s)</th>
+                                <th class="border p-2 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="decryption-tbody">
+                        </tbody>
+                    </table>
+                </div>
+                <button onclick="addDecryptionRow()" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">
+                    ➕ Add Row
+                </button>
+                <div class="mt-8 bg-white p-4 rounded-lg border">
+                    <h3 class="text-lg font-bold mb-4">Decryption Throughput Chart</h3>
+                    <div class="chart-container">
+                        <canvas id="decryption-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Memory Tab -->
+            <div id="content-memory" class="tab-content hidden">
+                <h2 class="text-xl font-bold mb-4">Memory Usage Data</h2>
+                <div class="overflow-x-auto mb-4">
+                    <table class="w-full border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="border p-2 text-left">Algorithm</th>
+                                <th class="border p-2 text-left">Micro RAM</th>
+                                <th class="border p-2 text-left">Micro ROM</th>
+                                <th class="border p-2 text-left">Nano RAM</th>
+                                <th class="border p-2 text-left">Nano ROM</th>
+                                <th class="border p-2 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="memory-tbody">
+                        </tbody>
+                    </table>
+                </div>
+                <button onclick="addMemoryRow()" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">
+                    ➕ Add Row
+                </button>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+                    <div class="bg-white p-4 rounded-lg border">
+                        <h3 class="text-lg font-bold mb-4">Memory Used in Arduino Micro</h3>
+                        <div class="chart-container">
+                            <canvas id="memory-micro-chart"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg border">
+                        <h3 class="text-lg font-bold mb-4">Memory Used in Arduino Nano</h3>
+                        <div class="chart-container">
+                            <canvas id="memory-nano-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data storage
+        let encryptionData = [
+            { algorithm: 'SPECK 128', nano: 100000, micro: 100000 },
+            { algorithm: 'SPECK 192', nano: 100000, micro: 98000 },
+            { algorithm: 'SPECK 256', nano: 98000, micro: 97000 },
+            { algorithm: 'AES 128', nano: 28000, micro: 27000 },
+            { algorithm: 'ASCON 128', nano: 24000, micro: 24000 }
+        ];
+
+        let decryptionData = [
+            { algorithm: 'SPECK 128', nano: 100000, micro: 100000 },
+            { algorithm: 'SPECK 192', nano: 95000, micro: 97000 },
+            { algorithm: 'SPECK 256', nano: 93000, micro: 93000 },
+            { algorithm: 'AES 128', nano: 15000, micro: 15000 },
+            { algorithm: 'ASCON 128', nano: 23000, micro: 23000 }
+        ];
+
+        let memoryData = [
+            { algorithm: 'AES', microRAM: 1500, microROM: 13000, nanoRAM: 1600, nanoROM: 11000 },
+            { algorithm: 'SPECK', microRAM: 1200, microROM: 11000, nanoRAM: 1100, nanoROM: 9000 },
+            { algorithm: 'ASCON', microRAM: 900, microROM: 16500, nanoRAM: 900, nanoROM: 1100 }
+        ];
+
+        let charts = {};
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            renderEncryptionTable();
+            renderDecryptionTable();
+            renderMemoryTable();
+            updateAllCharts();
+        });
+
+        // Tab switching
+        function showTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('[id^="tab-"]').forEach(el => {
+                el.classList.remove('border-blue-600', 'text-blue-600');
+                el.classList.add('text-gray-600');
+            });
+            
+            document.getElementById('content-' + tab).classList.remove('hidden');
+            document.getElementById('tab-' + tab).classList.add('border-blue-600', 'text-blue-600');
+            document.getElementById('tab-' + tab).classList.remove('text-gray-600');
+            
+            updateAllCharts();
+        }
+
+        // Table rendering
+        function renderEncryptionTable() {
+            const tbody = document.getElementById('encryption-tbody');
+            tbody.innerHTML = encryptionData.map((row, idx) => `
+                <tr class="hover:bg-gray-50">
+                    <td class="border p-2"><input type="text" value="${row.algorithm}" onchange="updateEncryption(${idx}, 'algorithm', this.value)" class="w-full px-2 py-1 border rounded"></td>
+                    <td class="border p-2"><input type="number" value="${row.nano}" onchange="updateEncryption(${idx}, 'nano', this.value)" class="w-full px-2 py-1 border rounded"></td>
+                    <td class="border p-2"><input type="number" value="${row.micro}" onchange="updateEncryption(${idx}, 'micro', this.value)" class="w-full px-2 py-1 border rounded"></td>
+                    <td class="border p-2 text-center"><button onclick="deleteEncryption(${idx})" class="text-red-600 hover:text-red-800">🗑️</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function renderDecryptionTable() {
+            const tbody = document.getElementById('decryption-tbody');
+            tbody.innerHTML = decryptionData.map((row, idx) => `
+                <tr class="hover:bg-gray-50">
+                    <td class="border p-2"><input type="text" value="${row.algorithm}" onchange="updateDecryption(${idx}, 'algorithm', this.value)" class="w-full px-2 py-1 border rounded"></td>
+                    <td class="border p-2"><input type="number" value="${row.nano}" onchange="updateDecryption(${idx}, 'nano', this.value)" class="w-full px-2 py-1 border rounded"></td>
+                    <td class="border p-2"><input type="number" value="${row.micro}" onchange="updateDecryption(${idx}, 'micro', this.value)" class="w-full px-2 py-1 border rounded"></td>
+                    <td class="border p-2 text-center"><button onclick="deleteDecryption(${idx})" class="text-red-600 hover:text-red-800">🗑️</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function renderMemoryTable() {
+            const tbody = document.getElementById('memory-tbody');
+            tbody.innerHTML = memoryData.map((row, idx) => `
+                <tr class="hover:bg-gray-50">
+                    <td class="border p-2"><input type="text" value="${row.algorithm}" onchange="updateMemory(${idx}, 'algorithm', this.value)" class="w-full px-2 py-1 border rounded"></td>
+                    <td class="border p-2"><input type="number" value="${row.microRAM}" onchange="updateMemory(${idx}, 'microRAM', this.value)" class="w-full px-2 py-1 border rounded"></td>
+                    <td class="border p-2"><input type="number" value="${row.microROM}" onchange="updateMemory(${idx}, 'microROM', this.value)" class="w-full px-2 py-1 border rounded"></td>
+                    <td class="border p-2"><input type="number" value="${row.nanoRAM}" onchange="updateMemory(${idx}, 'nanoRAM', this.value)" class="w-full px-2 py-1 border rounded"></td>
+                    <td class="border p-2"><input type="number" value="${row.nanoROM}" onchange="updateMemory(${idx}, 'nanoROM', this.value)" class="w-full px-2 py-1 border rounded"></td>
+                    <td class="border p-2 text-center"><button onclick="deleteMemory(${idx})" class="text-red-600 hover:text-red-800">🗑️</button></td>
+                </tr>
+            `).join('');
+        }
+
+        // Update functions
+        function updateEncryption(idx, field, value) {
+            encryptionData[idx][field] = field === 'algorithm' ? value : Number(value);
+            updateAllCharts();
+        }
+
+        function updateDecryption(idx, field, value) {
+            decryptionData[idx][field] = field === 'algorithm' ? value : Number(value);
+            updateAllCharts();
+        }
+
+        function updateMemory(idx, field, value) {
+            memoryData[idx][field] = field === 'algorithm' ? value : Number(value);
+            updateAllCharts();
+        }
+
+        // Add/Delete functions
+        function addEncryptionRow() {
+            encryptionData.push({ algorithm: 'New Algorithm', nano: 0, micro: 0 });
+            renderEncryptionTable();
+            updateAllCharts();
+        }
+
+        function addDecryptionRow() {
+            decryptionData.push({ algorithm: 'New Algorithm', nano: 0, micro: 0 });
+            renderDecryptionTable();
+            updateAllCharts();
+        }
+
+        function addMemoryRow() {
+            memoryData.push({ algorithm: 'New Algorithm', microRAM: 0, microROM: 0, nanoRAM: 0, nanoROM: 0 });
+            renderMemoryTable();
+            updateAllCharts();
+        }
+
+        function deleteEncryption(idx) {
+            encryptionData.splice(idx, 1);
+            renderEncryptionTable();
+            updateAllCharts();
+        }
+
+        function deleteDecryption(idx) {
+            decryptionData.splice(idx, 1);
+            renderDecryptionTable();
+            updateAllCharts();
+        }
+
+        function deleteMemory(idx) {
+            memoryData.splice(idx, 1);
+            renderMemoryTable();
+            updateAllCharts();
+        }
+
+        // Chart updates
+        function updateAllCharts() {
+            updateEncryptionChart();
+            updateDecryptionChart();
+            updateMemoryCharts();
+        }
+
+        function updateEncryptionChart() {
+            const ctx = document.getElementById('encryption-chart');
+            if (charts.encryption) charts.encryption.destroy();
+            
+            charts.encryption = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: encryptionData.map(d => d.algorithm),
+                    datasets: [
+                        {
+                            label: 'Arduino Nano (bytes/s)',
+                            data: encryptionData.map(d => d.nano),
+                            backgroundColor: '#4472C4'
+                        },
+                        {
+                            label: 'Arduino Micro (bytes/s)',
+                            data: encryptionData.map(d => d.micro),
+                            backgroundColor: '#ED7D31'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } }
+                }
+            });
+        }
+
+        function updateDecryptionChart() {
+            const ctx = document.getElementById('decryption-chart');
+            if (charts.decryption) charts.decryption.destroy();
+            
+            charts.decryption = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: decryptionData.map(d => d.algorithm),
+                    datasets: [
+                        {
+                            label: 'Arduino Nano (bytes/s)',
+                            data: decryptionData.map(d => d.nano),
+                            backgroundColor: '#4472C4'
+                        },
+                        {
+                            label: 'Arduino Micro (bytes/s)',
+                            data: decryptionData.map(d => d.micro),
+                            backgroundColor: '#ED7D31'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } }
+                }
+            });
+        }
+
+        function updateMemoryCharts() {
+            // Micro chart
+            const ctxMicro = document.getElementById('memory-micro-chart');
+            if (charts.memoryMicro) charts.memoryMicro.destroy();
+            
+            charts.memoryMicro = new Chart(ctxMicro, {
+                type: 'bar',
+                data: {
+                    labels: memoryData.map(d => d.algorithm),
+                    datasets: [
+                        {
+                            label: 'RAM (bytes)',
+                            data: memoryData.map(d => d.microRAM),
+                            backgroundColor: '#4472C4'
+                        },
+                        {
+                            label: 'ROM (bytes)',
+                            data: memoryData.map(d => d.microROM),
+                            backgroundColor: '#ED7D31'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } }
+                }
+            });
+
+            // Nano chart
+            const ctxNano = document.getElementById('memory-nano-chart');
+            if (charts.memoryNano) charts.memoryNano.destroy();
+            
+            charts.memoryNano = new Chart(ctxNano, {
+                type: 'bar',
+                data: {
+                    labels: memoryData.map(d => d.algorithm),
+                    datasets: [
+                        {
+                            label: 'RAM (bytes)',
+                            data: memoryData.map(d => d.nanoRAM),
+                            backgroundColor: '#4472C4'
+                        },
+                        {
+                            label: 'ROM (bytes)',
+                            data: memoryData.map(d => d.nanoROM),
+                            backgroundColor: '#ED7D31'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } }
+                }
+            });
+        }
+
+        // Export function
+        function exportData() {
+            const data = {
+                encryption: encryptionData,
+                decryption: decryptionData,
+                memory: memoryData
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'chart-data.json';
+            a.click();
+        }
+    </script>
+</body>
+</html>
